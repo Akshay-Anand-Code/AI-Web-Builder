@@ -1,662 +1,792 @@
-import React, { useState, useEffect, useRef } from 'react';
-import { Zap, Menu, X, ArrowRight, Play, Check, Sparkles, Layers, Shield, ChevronRight, Star } from 'lucide-react';
+import { useState, useEffect } from 'react';
+import { motion, useReducedMotion } from 'framer-motion';
+import { ArrowRight, Sparkles, Zap, Code2, Layers } from 'lucide-react';
 import LiveRenderer from './components/LiveRenderer';
 
-// Custom hook for scroll reveal animations
-const useScrollReveal = (options = {}) => {
-  const ref = useRef(null);
-  const [isVisible, setIsVisible] = useState(false);
+// ── Shared motion presets ──────────────────────────────────────────
+const spring     = { type: 'spring', stiffness: 100, damping: 20, mass: 1 };
+const springFast = { type: 'spring', stiffness: 300, damping: 25 };
 
-  useEffect(() => {
-    const observer = new IntersectionObserver(([entry]) => {
-      if (entry.isIntersecting) {
-        setIsVisible(true);
-        observer.unobserve(entry.target); // Stop observing once visible
-      }
-    }, {
-      root: null,
-      rootMargin: '0px',
-      threshold: 0.15,
-      ...options
-    });
-
-    const currentRef = ref.current;
-    if (currentRef) {
-      observer.observe(currentRef);
-    }
-
-    return () => {
-      if (currentRef) {
-        observer.unobserve(currentRef);
-      }
-    };
-  }, [options]);
-
-  return [ref, isVisible];
+const staggerContainer = {
+  hidden: {},
+  visible: { transition: { staggerChildren: 0.1 } },
+};
+const revealCard = {
+  hidden:   { opacity: 0, y: 64, scale: 0.95 },
+  visible:  { opacity: 1, y: 0,  scale: 1,   transition: spring },
 };
 
+// ── Reduce-motion helper ───────────────────────────────────────────
+// Returns spread-ready props for whileInView reveal.
+// When shouldReduce=true all props are empty so element renders at rest.
+const revealProps = (shouldReduce, delay = 0) =>
+  shouldReduce
+    ? {}
+    : {
+        initial:    { opacity: 0, y: 64, scale: 0.95 },
+        whileInView:{ opacity: 1, y: 0,  scale: 1 },
+        viewport:   { once: true, margin: '-60px' },
+        transition: { ...spring, delay },
+      };
+
+const headingReveal = (shouldReduce) =>
+  shouldReduce
+    ? {}
+    : {
+        initial:    { opacity: 0, y: 16 },
+        whileInView:{ opacity: 1, y: 0 },
+        viewport:   { once: true },
+        transition: spring,
+      };
+
+// ── Landing page ───────────────────────────────────────────────────
 const ModernLandingPage = () => {
   const [currentPage, setCurrentPage] = useState('home');
-  const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
 
-  // Smooth scroll CSS and scroll detection
   useEffect(() => {
     document.documentElement.style.scrollBehavior = 'smooth';
-    
-    const handleScroll = () => {
-      setScrolled(window.scrollY > 20);
-    };
-    
+    const handleScroll = () => setScrolled(window.scrollY > 20);
     window.addEventListener('scroll', handleScroll);
-    
     return () => {
       document.documentElement.style.scrollBehavior = '';
       window.removeEventListener('scroll', handleScroll);
     };
   }, []);
 
-  // Navbar links for anchor scrolling
   const navLinks = [
-    { key: 'home', label: 'Home', href: '#home' },
-    { key: 'features', label: 'Features', href: '#features' },
-    { key: 'demo', label: 'Demo', href: '#demo' },
-    { key: 'pricing', label: 'Pricing', href: '#pricing' },
-    { key: 'about', label: 'About', href: '#about' },
+    { key: 'features', label: 'Features',      href: '#features' },
+    { key: 'demo',     label: 'How it works',   href: '#demo'     },
+    { key: 'sandbox',  label: 'Share',           href: '#sandbox'  },
   ];
 
-  const Navigation = () => (
-    <nav className={`fixed top-0 left-0 right-0 z-50 transition-all duration-500 ${
-      scrolled ? 'bg-saas-darker/90 backdrop-blur-xl border-b border-saas-light/10' : 'bg-transparent'
-    }`}>
-      <div className="max-w-7xl mx-auto px-6 py-4">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center space-x-2 group cursor-pointer">
-            <div className="w-10 h-10 flex items-center justify-center transform group-hover:scale-110 transition-all duration-300 shadow-lg shadow-blue-blue/25">
-              <img src="/Diytech.png" alt="Hermes Logo" className="w-full h-full" />
-            </div>
-            <span className="text-xl font-display font-bold text-white group-hover:text-saas-blue transition-all duration-300">Hermes</span>
+  if (currentPage === 'builder') {
+    return <LiveRenderer onNavigateHome={() => setCurrentPage('home')} />;
+  }
+
+  return (
+    <div style={{ background: '#0a0a0a', minHeight: '100vh', color: '#fafafa', fontFamily: "'Inter', -apple-system, sans-serif" }}>
+
+      {/* ── Navigation ── */}
+      <nav style={{
+        position: 'fixed', top: 0, left: 0, right: 0, zIndex: 50,
+        background: scrolled ? 'rgba(8,11,18,0.85)' : 'transparent',
+        backdropFilter: scrolled ? 'blur(24px)' : 'none',
+        borderBottom: scrolled ? '1px solid rgba(255,255,255,0.06)' : '1px solid transparent',
+        transition: 'all 0.4s ease',
+      }}>
+        <div style={{ maxWidth: 1200, margin: '0 auto', padding: '0 1.5rem', height: 64, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', cursor: 'pointer' }} onClick={() => setCurrentPage('home')}>
+            <img src="/logo.png" alt="Hermes" style={{ height: 52, width: 'auto', mixBlendMode: 'screen' }} />
+            <span style={{ fontSize: '1rem', fontWeight: 700, letterSpacing: '-0.02em', color: '#fff' }}>Hermes</span>
           </div>
-          <div className="hidden md:flex items-center space-x-2">
-            {navLinks.map((link) => (
-                <a
-                key={link.key}
-                  href={link.href}
-                  className="px-5 py-2.5 rounded-full transition-all duration-300 text-gray-300 hover:text-white hover:bg-white/10 font-medium hover:translate-y-[-2px]"
-                  onClick={() => setIsMenuOpen(false)}
-                >
-                  {link.label}
-                </a>
+
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.25rem' }} className="hidden-mobile">
+            {navLinks.map(l => (
+              <a key={l.key} href={l.href}
+                style={{ padding: '0.5rem 1rem', borderRadius: 100, fontSize: '0.875rem', color: 'rgba(255,255,255,0.55)', textDecoration: 'none', transition: 'color 0.2s' }}
+                onMouseEnter={e => e.target.style.color = '#fff'}
+                onMouseLeave={e => e.target.style.color = 'rgba(255,255,255,0.55)'}>
+                {l.label}
+              </a>
             ))}
-            <button 
-              className="ml-4 bg-gradient-to-r from-cyan-500 via-blue-500 to-purple-600 rounded-full font-semibold text-white px-6 py-2.5 rounded-full font-semibold hover:shadow-lg hover:shadow-blue-500/25 transition-all duration-300 transform hover:scale-105" 
-              onClick={() => setCurrentPage('builder')}
-            >
-              Start Building
-            </button>
           </div>
-          <button 
-            className="md:hidden text-white p-2 hover:bg-white/10 rounded-lg transition-all"
-            onClick={() => setIsMenuOpen(!isMenuOpen)}
-          >
-            {isMenuOpen ? <X /> : <Menu />}
+
+          <button onClick={() => setCurrentPage('builder')} style={{
+            padding: '0.5rem 1.25rem', borderRadius: 100, border: 'none', cursor: 'pointer',
+            background: '#00e599', color: '#080b12', fontSize: '0.875rem', fontWeight: 600,
+            letterSpacing: '-0.01em', transition: 'all 0.2s', fontFamily: 'inherit',
+          }}
+            onMouseEnter={e => { e.target.style.background = '#1fffa8'; e.target.style.boxShadow = '0 0 20px rgba(0,229,153,0.3)'; }}
+            onMouseLeave={e => { e.target.style.background = '#00e599'; e.target.style.boxShadow = 'none'; }}>
+            Start Building
           </button>
         </div>
-      </div>
-      {isMenuOpen && (
-        <div className="md:hidden bg-black/95 backdrop-blur-xl border-t border-white/10">
-          <div className="px-6 py-4 space-y-2">
-            {navLinks.map((link) => (
-                <a
-                key={link.key}
-                  href={link.href}
-                  className="block w-full text-left px-4 py-3 rounded-xl text-gray-300 hover:text-white hover:bg-white/10 transition-all duration-300 font-medium"
-                  onClick={() => setIsMenuOpen(false)}
-                >
-                  {link.label}
-                </a>
-            ))}
-            <button className="w-full mt-4 bg-saas-blue text-white px-6 py-3 rounded-full font-semibold hover:shadow-blue shadow-blue-blue/25 transition-all duration-300 transform hover:scale-105" onClick={() => { setCurrentPage('builder'); setIsMenuOpen(false); }}>
-              Start Building
-            </button>
-          </div>
-        </div>
-      )}
-    </nav>
-  );
+      </nav>
 
-  // Premium Hero Section
-  const HomeSection = () => {
-    // Animation state that only runs once
-    const [animationComplete, setAnimationComplete] = useState(false);
-    
-    // Run this effect only once when component mounts
-    useEffect(() => {
-      // Set a flag after component mounts to trigger the animation
-      const timer = setTimeout(() => {
-        setAnimationComplete(true);
-      }, 100);
-      
-      return () => clearTimeout(timer);
-    }, []);
+      {/* ── Loop keyframes ── */}
+      <style>{`
+        @keyframes glowPulse {
+          0%, 100% { opacity: 0.16; }
+          50%       { opacity: 0.26; }
+        }
+        @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0} }
+      `}</style>
 
-    return (
-      <section id="home" className="relative min-h-screen flex items-center justify-center overflow-hidden">
-        {/* Background */}
-        <div className="absolute inset-0">
-          <div className="absolute inset-0 bg-saas-black"></div>
-          {/* Subtle blue glow */}
-          <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[800px] h-[800px] bg-saas-blue rounded-full opacity-[0.03] blur-3xl"></div>
-          {/* Grid pattern */}
-          <div className="absolute inset-0 bg-[url('data:image/svg+xml;charset=utf-8,%3Csvg width=%2260%22 height=%2260%22 xmlns=%22http://www.w3.org/2000/svg%22%3E%3Cdefs%3E%3Cpattern id=%22grid%22 width=%2260%22 height=%2260%22 patternUnits=%22userSpaceOnUse%22%3E%3Cpath d=%22M 60 0 L 0 0 0 60%22 fill=%22none%22 stroke=%22rgba(255,255,255,0.03)%22 stroke-width=%221%22/%3E%3C/pattern%3E%3C/defs%3E%3Crect width=%22100%25%22 height=%22100%25%22 fill=%22url(%23grid)%22/%3E%3C/svg%3E')] opacity-20"></div>
-        </div>
-        
-        <div className="relative z-10 max-w-5xl mx-auto px-6 py-24 md:py-32 text-center">
-          <div 
-            className={`transition-all duration-1000 ease-out ${
-              animationComplete ? "opacity-100" : "opacity-0 translate-y-8"
-            }`}
-          >
-            <div className="inline-flex items-center gap-2 px-4 py-2 bg-saas-blue/5 border border-saas-blue/10 rounded-full mb-6">
-              <Sparkles className="w-4 h-4 text-saas-blue" />
-              <span className="text-sm font-medium text-saas-blue">
-                AI-Powered Website Generation
-              </span>
-            </div>
-            
-            <h1 className="text-5xl sm:text-6xl md:text-7xl lg:text-8xl font-display font-black mb-8 tracking-tight leading-none mx-auto">
-              <span className="text-white block">Build Websites</span>
-              <span className="block text-saas-blue">
-                Like Magic
-              </span>
-            </h1>
-            
-            <p className="text-lg md:text-xl text-gray-400 mb-10 max-w-2xl mx-auto leading-relaxed">
-              Transform your ideas into stunning, production-ready websites in seconds.
-              <span className="text-white font-medium"> No coding required.</span>
-            </p>
-            
-            <div className="flex flex-wrap gap-6 justify-center mb-16">
-              <button
-                className="px-10 py-5 bg-saas-blue rounded-full font-semibold text-lg text-white shadow-blue transition-all duration-300 transform hover:bg-saas-blue-dark hover:-translate-y-1"
-                onClick={() => setCurrentPage('builder')}
-              >
-                <span className="flex items-center gap-2">
-                  Start Building Now
-                  <ArrowRight className="w-5 h-5" />
+      {/* ── Hero ── */}
+      <HeroSection onBuild={() => setCurrentPage('builder')} />
+
+      {/* ── Tech stack band ── */}
+      <div style={{ borderTop: '1px solid rgba(255,255,255,0.05)', borderBottom: '1px solid rgba(255,255,255,0.05)', padding: '1.75rem 1.5rem', background: 'rgba(255,255,255,0.01)' }}>
+        <div style={{ maxWidth: 960, margin: '0 auto', textAlign: 'center' }}>
+          <p style={{ fontSize: '0.6875rem', textTransform: 'uppercase', letterSpacing: '0.12em', color: 'rgba(255,255,255,0.2)', marginBottom: '1.5rem', fontWeight: 600 }}>
+            Powered by
+          </p>
+          <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '2rem', flexWrap: 'wrap' }}>
+            {[
+              { label: 'Gemini 2.0', dot: '#4285F4' },
+              { label: 'React',      dot: '#61DAFB' },
+              { label: 'FastAPI',    dot: '#009688' },
+              { label: 'Tailwind',   dot: '#38BDF8' },
+              { label: 'Unsplash',   dot: '#FAFAFA' },
+            ].map(({ label, dot }) => (
+              <div key={label} style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', userSelect: 'none' }}>
+                <span style={{ width: 6, height: 6, borderRadius: '50%', background: dot, opacity: 0.7, flexShrink: 0 }} />
+                <span style={{ fontSize: '0.875rem', fontWeight: 600, color: 'rgba(255,255,255,0.22)', letterSpacing: '-0.02em' }}>
+                  {label}
                 </span>
-              </button>
-              
-              <a 
-                href="#demo" 
-                className="px-10 py-5 bg-saas-dark border border-saas-light/5 rounded-full font-semibold text-lg text-white hover:bg-saas-light/10 transition-all duration-300 flex items-center gap-3 hover:-translate-y-1"
-              >
-                <div className="w-10 h-10 bg-saas-light/10 rounded-full flex items-center justify-center">
-                  <Play className="w-4 h-4 ml-0.5" />
-                </div>
-                Watch Demo
-              </a>
-            </div>
-            
-            {/* Trust Indicators */}
-            <div className="hidden md:block">
-              <p className="text-sm uppercase tracking-wider text-gray-500 mb-3">Trusted by innovative teams</p>
-              <div className="flex flex-wrap items-center justify-center gap-8">
-                {[1, 2, 3, 4, 5].map(i => (
-                  <div key={i} className="h-8 w-24 bg-white/5 rounded-md flex items-center justify-center hover:bg-white/10 transition-all duration-500 transform hover:scale-105">
-                    <div className="h-3 w-16 bg-white/10 rounded"></div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-    );
-  };
-
-  // Premium Features Section
-  const FeaturesSection = () => {
-    const [featuresRef, areFeaturesVisible] = useScrollReveal();
-    const [featureCardsRef, areFeatureCardsVisible] = useScrollReveal();
-
-    return (
-      <section id="features" className="py-24 md:py-32 relative">
-        <div className="absolute inset-0 bg-gradient-to-b from-saas-black via-saas-dark/50 to-saas-black"></div>
-        <div className="relative z-10 max-w-7xl mx-auto px-6">
-          <div 
-            className={`text-center mb-16 md:mb-20 ${areFeaturesVisible ? 'animate-fadeInUp' : 'opacity-0'}`}
-            ref={featuresRef}
-          >
-            <div className="inline-flex items-center gap-2 px-4 py-2 bg-saas-blue/10 border border-saas-blue/20 rounded-full mb-8 backdrop-blur-sm transform transition-all duration-500 hover:scale-105">
-              <Zap className="w-4 h-4 text-saas-blue" />
-              <span className="text-sm font-medium text-saas-blue">Powerful Features</span>
-            </div>
-            <h2 className="text-4xl sm:text-5xl md:text-6xl font-display font-black text-white mb-6">
-              Everything You Need to
-              <span className="block text-saas-blue mt-2">
-                Build Faster
-              </span>
-            </h2>
-            <p className="text-lg md:text-xl text-gray-400 max-w-3xl mx-auto leading-relaxed">
-              Our AI understands design principles, modern frameworks, and best practices to deliver production-ready code
-            </p>
-          </div>
-          
-          <div 
-            className={`grid md:grid-cols-3 gap-6 md:gap-8 ${areFeatureCardsVisible ? '' : 'opacity-0'}`}
-            ref={featureCardsRef}
-          >
-            {[
-              { 
-                icon: Zap, 
-                title: "Lightning Fast", 
-                desc: "Generate complete websites in under 10 seconds",
-                gradient: "bg-saas-blue",
-                shadow: "shadow-blue-blue/20",
-                delay: 0
-              },
-              { 
-                icon: Layers, 
-                title: "Modern Stack", 
-                desc: "Clean HTML5, CSS3, and JavaScript with best practices",
-                gradient: "bg-saas-blue",
-                shadow: "shadow-blue-blue/20",
-                delay: 0.1
-              },
-              { 
-                icon: Shield, 
-                title: "Production Ready", 
-                desc: "SEO optimized, responsive, and performance focused",
-                gradient: "bg-saas-blue",
-                shadow: "shadow-blue-blue/20",
-                delay: 0.2
-              }
-            ].map((feature, idx) => (
-              <div 
-                key={idx} 
-                className="group relative p-8 bg-glass-gradient backdrop-blur-sm rounded-2xl border border-saas-light/10 hover:border-saas-blue/30 transition-all duration-500 hover:transform hover:scale-105 hover:-translate-y-2 hover:shadow-blue"
-                style={{ 
-                  transform: 'translateY(20px)',
-                  opacity: 0,
-                  animation: areFeatureCardsVisible ? 'fadeInUp 0.8s ease-out forwards' : 'none',
-                  animationDelay: `${feature.delay}s`
-                }}
-              >
-                <div className="absolute inset-0 bg-gradient-to-b from-white/5 to-transparent rounded-2xl opacity-0 group-hover:opacity-100 transition-opacity duration-500"></div>
-                <div className={`relative w-16 h-16 ${feature.gradient} rounded-2xl flex items-center justify-center mb-8 shadow-lg ${feature.shadow} group-hover:shadow-blue group-hover:scale-110 transition-all`}>
-                  <feature.icon className="w-8 h-8 text-white" />
-                </div>
-                <h3 className="relative text-2xl font-bold text-white mb-4 group-hover:translate-x-1 transition-transform duration-300">{feature.title}</h3>
-                <p className="relative text-gray-400 leading-relaxed text-base group-hover:text-gray-300 transition-colors duration-300">{feature.desc}</p>
               </div>
             ))}
           </div>
         </div>
-      </section>
-    );
-  };
+      </div>
 
-  // Premium Demo Section
-  const DemoSection = () => {
-    const [demoHeaderRef, isDemoHeaderVisible] = useScrollReveal();
-    const [videoRef, isVideoVisible] = useScrollReveal();
-    const [stepsRef, areStepsVisible] = useScrollReveal();
+      {/* ── Features: Bento Grid ── */}
+      <BentoSection />
 
-    return (
-      <section id="demo" className="py-24 md:py-32 relative overflow-hidden">
-        <div className="absolute inset-0 bg-gradient-to-b from-saas-black via-saas-accent/5 to-saas-black"></div>
-        <div className="relative z-10 max-w-7xl mx-auto px-6">
-          <div 
-            className={`text-center mb-16 md:mb-20 ${isDemoHeaderVisible ? 'animate-fadeInUp' : 'opacity-0'}`}
-            ref={demoHeaderRef}
-          >
-            <div className="inline-flex items-center gap-2 px-4 py-2 bg-saas-blue/10 border border-saas-blue/20 rounded-full mb-8 backdrop-blur-sm transform transition-all duration-500 hover:scale-105">
-              <Play className="w-4 h-4 text-saas-blue" />
-              <span className="text-sm font-medium text-saas-blue">Live Demo</span>
-            </div>
-            <h2 className="text-4xl sm:text-5xl md:text-6xl font-display font-black text-white mb-6">
-              See The Magic
-              <span className="block text-saas-blue mt-2">
-                In Action
-              </span>
-            </h2>
-            <p className="text-lg md:text-xl text-gray-400 max-w-3xl mx-auto leading-relaxed">
-              Watch how our AI transforms simple descriptions into beautiful, functional websites
-            </p>
-          </div>
-          
-          {/* Video Player Mock */}
-          <div 
-            className={`relative max-w-5xl mx-auto mb-16 md:mb-20 ${isVideoVisible ? 'animate-fadeInUp' : 'opacity-0'}`}
-            ref={videoRef}
-            style={{ animationDelay: '0.2s' }}
-          >
-            <div className="relative bg-saas-blue/10 rounded-3xl p-1 hover:bg-saas-blue/15 transition-all duration-500">
-              <div className="bg-black rounded-3xl overflow-hidden">
-                <div className="aspect-video bg-gradient-to-br from-gray-900 to-gray-950 flex items-center justify-center relative group cursor-pointer">
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/50 to-transparent"></div>
-                  <div className="relative transform transition-transform duration-500 group-hover:scale-110">
-                    <div className="w-20 h-20 md:w-24 md:h-24 bg-white/10 backdrop-blur-sm rounded-full flex items-center justify-center group-hover:bg-white/20 transition-all duration-300 group-hover:scale-110">
-                      <Play className="w-8 h-8 md:w-10 md:h-10 text-white ml-1" />
-                    </div>
-                    <div className="absolute inset-0 rounded-full bg-white/20 animate-ping"></div>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-          
-          {/* Process Steps */}
-          <div 
-            className={`grid lg:grid-cols-3 gap-6 md:gap-8 ${areStepsVisible ? '' : 'opacity-0'}`}
-            ref={stepsRef}
-          >
-            {[
-              { 
-                step: "01", 
-                title: "Describe Your Vision", 
-                desc: "Use natural language to describe your ideal website",
-                color: "text-saas-blue",
-                delay: 0
-              },
-              { 
-                step: "02", 
-                title: "AI Works Its Magic", 
-                desc: "Watch as your website is generated in real-time",
-                color: "text-saas-blue",
-                delay: 0.2
-              },
-              { 
-                step: "03", 
-                title: "Deploy Instantly", 
-                desc: "Export your code or deploy directly to the web",
-                color: "text-saas-blue",
-                delay: 0.4
-              }
-            ].map((item, idx) => (
-              <div 
-                key={idx} 
-                className="relative group"
-                style={{
-                  transform: 'translateY(20px)',
-                  opacity: 0,
-                  animation: areStepsVisible ? 'fadeInUp 0.8s ease-out forwards' : 'none',
-                  animationDelay: `${item.delay}s`
-                }}
-              >
-                <div className="absolute inset-0 bg-gradient-to-r from-white/5 to-white/0 rounded-2xl transform scale-y-0 group-hover:scale-y-100 origin-bottom transition-transform duration-500"></div>
-                <div className="relative p-6 md:p-8 hover:transform hover:translate-y-[-5px] transition-all duration-300">
-                  <div className="text-5xl md:text-6xl font-black text-saas-blue mb-6 group-hover:transform group-hover:translate-x-2 transition-transform duration-300">
-                  {item.step}
-                  </div>
-                  <h3 className="text-xl md:text-2xl font-bold text-white mb-4 group-hover:transform group-hover:translate-x-1 transition-transform duration-300">{item.title}</h3>
-                  <p className="text-gray-400 leading-relaxed text-base group-hover:text-gray-300 transition-colors duration-300">{item.desc}</p>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-    );
-  };
+      {/* ── How It Works ── */}
+      <HowItWorksSection />
 
-  // Premium Pricing Section
-  const PricingSection = () => {
-    const [pricingHeaderRef, isPricingHeaderVisible] = useScrollReveal();
-    const [pricingCardsRef, arePricingCardsVisible] = useScrollReveal();
+      {/* ── Sandbox / Share ── */}
+      <SandboxSection />
 
-    return (
-      <section id="pricing" className="py-24 md:py-32 relative">
-        <div className="absolute inset-0 bg-gradient-to-b from-saas-black via-saas-dark/50 to-saas-black"></div>
-        <div className="relative z-10 max-w-7xl mx-auto px-6">
-          <div 
-            className={`text-center mb-16 md:mb-20 ${isPricingHeaderVisible ? 'animate-fadeInUp' : 'opacity-0'}`}
-            ref={pricingHeaderRef}
-          >
-            <div className="inline-flex items-center gap-2 px-4 py-2 bg-saas-blue/10 border border-saas-blue/20 rounded-full mb-8 backdrop-blur-sm transform transition-all duration-500 hover:scale-105">
-              <Star className="w-4 h-4 text-saas-blue" />
-              <span className="text-sm font-medium text-saas-blue">Simple Pricing</span>
-            </div>
-            <h2 className="text-4xl sm:text-5xl md:text-6xl font-display font-black text-white mb-6">
-              Choose Your
-              <span className="block text-saas-blue mt-2">
-                Perfect Plan
-              </span>
-            </h2>
-            <p className="text-lg md:text-xl text-gray-400 max-w-3xl mx-auto leading-relaxed">
-              Start free and scale as you grow. No hidden fees, no surprises.
-            </p>
-          </div>
-          
-          <div 
-            className={`grid lg:grid-cols-3 gap-6 md:gap-8 max-w-6xl mx-auto ${arePricingCardsVisible ? '' : 'opacity-0'}`}
-            ref={pricingCardsRef}
-          >
-            {[
-              {
-                name: "Starter",
-                price: "$0",
-                period: "forever",
-                desc: "Perfect for trying out",
-                features: ["5 websites per month", "Basic templates", "Community support", "Export to HTML/CSS"],
-                cta: "Start Free",
-                popular: false,
-                gradient: "bg-saas-light",
-                borderGradient: "border-saas-light",
-                delay: 0
-              },
-              {
-                name: "Pro",
-                price: "$19",
-                period: "/month",
-                desc: "For serious creators",
-                features: ["Unlimited websites", "Premium templates", "Priority support", "Advanced customization", "Commercial license", "API access"],
-                cta: "Start Free Trial",
-                popular: true,
-                gradient: "bg-saas-blue",
-                borderGradient: "border-saas-blue",
-                delay: 0.15
-              },
-              {
-                name: "Enterprise",
-                price: "$99",
-                period: "/month",
-                desc: "For teams & agencies",
-                features: ["Everything in Pro", "White-label options", "Dedicated support", "Custom integrations", "SLA guarantee", "Advanced analytics"],
-                cta: "Contact Sales",
-                popular: false,
-                gradient: "bg-saas-blue-dark",
-                borderGradient: "border-saas-blue-dark",
-                delay: 0.3
-              }
-            ].map((plan, idx) => (
-              <div 
-                key={idx} 
-                className={`relative group ${plan.popular ? 'lg:-mt-8' : ''}`}
-                style={{
-                  transform: 'translateY(20px)',
-                  opacity: 0,
-                  animation: arePricingCardsVisible ? 'fadeInUp 0.8s ease-out forwards' : 'none',
-                  animationDelay: `${plan.delay}s`
-                }}
-              >
-                {plan.popular && (
-                  <div className="absolute -top-6 left-0 right-0 flex justify-center z-10">
-                    <span className="px-4 py-1.5 bg-gradient-to-r from-cyan-500 to-purple-600 text-white text-sm font-semibold rounded-full shadow-lg shadow-purple-500/25">
-                      Most Popular
-                    </span>
-                  </div>
-                )}
-                <div className={`relative h-full p-8 md:p-10 rounded-3xl border transition-all duration-500 transform hover:-translate-y-2 ${
-                  plan.popular 
-                    ? 'bg-gradient-to-b from-gray-900/80 to-gray-900/40 border-transparent shadow-2xl' 
-                    : 'bg-gray-900/30 border-white/10 hover:border-white/20'
-                }`}>
-                  {plan.popular && (
-                    <div className={`absolute inset-0 rounded-3xl bg-gradient-to-r ${plan.borderGradient} p-[1px]`}>
-                      <div className="w-full h-full bg-gray-950 rounded-3xl"></div>
-                  </div>
-                  )}
-                  <div className="relative">
-                    <h3 className="text-2xl font-bold text-white mb-3 group-hover:translate-x-1 transition-transform duration-300">{plan.name}</h3>
-                    <p className="text-gray-400 mb-8 text-base">{plan.desc}</p>
-                    <div className="flex items-baseline mb-10 group-hover:transform group-hover:translate-x-1 transition-transform duration-300">
-                      <span className="text-5xl font-black text-white">{plan.price}</span>
-                      <span className="text-gray-400 ml-2 text-lg">{plan.period}</span>
-                </div>
-                    <ul className="space-y-4 mb-10">
-                  {plan.features.map((feature, featureIdx) => (
-                        <li key={featureIdx} className="flex items-center gap-3 group-hover:transform group-hover:translate-x-1 transition-transform duration-300" style={{ transitionDelay: `${featureIdx * 50}ms` }}>
-                          <div className={`w-5 h-5 rounded-full ${plan.gradient} flex items-center justify-center flex-shrink-0`}>
-                            <Check className="w-3 h-3 text-white" />
-                          </div>
-                          <span className="text-gray-300 text-base">{feature}</span>
-                    </li>
-                  ))}
-                </ul>
-                    <button className={`w-full py-4 rounded-xl font-semibold text-base transition-all duration-300 ${
-                  plan.popular
-                        ? `${plan.gradient} text-white hover:shadow-blue transform hover:scale-105`
-                        : 'bg-white/10 text-white hover:bg-white/20'
-                }`}>
-                      {plan.cta}
-                </button>
-                  </div>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-    );
-  };
+      {/* ── Final CTA ── */}
+      <CtaSection onBuild={() => setCurrentPage('builder')} />
 
-  // Premium About Section
-  const AboutSection = () => {
-    const [aboutHeaderRef, isAboutHeaderVisible] = useScrollReveal();
-    const [aboutContentRef, isAboutContentVisible] = useScrollReveal();
-    const [statsRef, areStatsVisible] = useScrollReveal();
-    const [ctaRef, isCtaVisible] = useScrollReveal();
-
-    return (
-      <section id="about" className="py-24 md:py-32 relative">
-        <div className="absolute inset-0 bg-gradient-to-b from-saas-black via-saas-accent/5 to-saas-black"></div>
-        <div className="relative z-10 max-w-7xl mx-auto px-6">
-          <div 
-            className={`text-center mb-16 md:mb-20 ${isAboutHeaderVisible ? 'animate-fadeInUp' : 'opacity-0'}`}
-            ref={aboutHeaderRef}
-          >
-            <div className="inline-flex items-center gap-2 px-4 py-2 bg-saas-blue/10 border border-saas-blue/20 rounded-full mb-8 backdrop-blur-sm transform transition-all duration-500 hover:scale-105">
-              <Sparkles className="w-4 h-4 text-saas-blue" />
-              <span className="text-sm font-medium text-saas-blue">Our Story</span>
-            </div>
-            <h2 className="text-4xl sm:text-5xl md:text-6xl font-display font-black text-white mb-6">
-              Building The Future of
-              <span className="block text-saas-blue mt-2">
-                Web Development
-              </span>
-            </h2>
-            <p className="text-lg md:text-xl text-gray-400 max-w-3xl mx-auto leading-relaxed">
-              We're on a mission to democratize web development and empower creators worldwide
-            </p>
-          </div>
-          
-          <div className="grid lg:grid-cols-2 gap-12 md:gap-16 items-center mb-20 md:mb-32">
-            <div 
-              className={`${isAboutContentVisible ? 'animate-fadeInRight' : 'opacity-0'}`}
-              ref={aboutContentRef}
-            >
-              <h3 className="text-2xl md:text-3xl font-bold text-white mb-8 hover:translate-x-2 transition-transform duration-500">
-                Empowering creators since 2024
-              </h3>
-              <p className="text-gray-400 text-base md:text-lg mb-6 leading-relaxed hover:text-gray-300 transition-colors duration-300">
-                Hermes was born from a simple observation: creating websites shouldn't require years of coding experience. 
-                Our team of AI researchers and web developers have built a platform that understands design principles, 
-                user experience, and modern web standards.
-              </p>
-              <p className="text-gray-400 text-base md:text-lg leading-relaxed hover:text-gray-300 transition-colors duration-300">
-                We believe that everyone has great ideas, and technology should empower, not limit creativity. 
-                That's why we've made it our mission to make web development accessible to everyone.
-              </p>
-            </div>
-            
-            <div 
-              className={`grid grid-cols-2 gap-4 md:gap-6 ${areStatsVisible ? 'animate-fadeInLeft' : 'opacity-0'}`}
-              ref={statsRef}
-            >
-              {[
-                { number: "10K+", label: "Websites Created", gradient: "text-saas-blue" },
-                { number: "99.9%", label: "Uptime SLA", gradient: "text-saas-blue" },
-                { number: "10.8s", label: "Avg Generation", gradient: "text-saas-blue" },
-                { number: "150+", label: "Countries", gradient: "text-saas-blue" }
-              ].map((stat, idx) => (
-                <div key={idx} className="group relative">
-                  <div className="absolute inset-0 bg-gradient-to-r from-white/5 to-white/0 rounded-2xl transform scale-0 group-hover:scale-100 transition-transform duration-500"></div>
-                  <div className="relative p-6 md:p-8 text-center">
-                    <div className="text-3xl md:text-4xl font-black text-saas-blue mb-2 group-hover:transform group-hover:translate-y-[-5px] transition-transform duration-300">
-                      {stat.number}
-                    </div>
-                    <div className="text-gray-400 text-sm md:text-base group-hover:text-gray-300 transition-colors duration-300">{stat.label}</div>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-          
-          {/* CTA Section */}
-          <div 
-            className={`relative ${isCtaVisible ? 'animate-fadeInUp' : 'opacity-0'}`}
-            ref={ctaRef}
-            style={{ animationDelay: '0.2s' }}
-          >
-            <div className="absolute inset-0 bg-gradient-to-r from-cyan-500/20 via-blue-500/20 to-purple-600/20 blur-3xl"></div>
-            <div className="relative bg-gradient-to-r from-gray-900/90 to-gray-900/70 backdrop-blur-xl rounded-3xl p-10 md:p-16 text-center border border-white/10 hover:border-white/20 transition-all duration-500">
-              <h3 className="text-3xl md:text-4xl font-bold text-white mb-6">
-                Ready to Build Something Amazing?
-              </h3>
-              <p className="text-lg md:text-xl text-gray-400 mb-10 max-w-2xl mx-auto leading-relaxed">
-                Join thousands of creators who are building the future of the web
-              </p>
-              <button
-                className="px-8 py-4 bg-gradient-to-r from-cyan-500 via-blue-500 to-purple-600 rounded-full font-semibold text-lg text-white shadow-2xl shadow-blue-500/25 hover:shadow-blue-500/40 transition-all duration-300 transform hover:scale-105"
-                onClick={() => setCurrentPage('builder')}
-              >
-                Start Building for Free
-                <ChevronRight className="inline-block w-5 h-5 ml-2 group-hover:translate-x-1 transition-transform duration-300" />
-              </button>
-            </div>
-          </div>
-        </div>
-      </section>
-    );
-  };
-
-  // Main render
-  return (
-    <div className="app-container bg-saas-black text-white font-body">
-      <Navigation />
-      <main className="main-content">
-        {currentPage === 'builder' ? (
-          <LiveRenderer onNavigateHome={() => setCurrentPage('home')} />
-        ) : (
-          <>
-            <HomeSection />
-            <FeaturesSection />
-            <DemoSection />
-            <PricingSection />
-            <AboutSection />
-          </>
-        )}
-      </main>
-      {currentPage !== 'builder' && (
-        <footer className="relative py-12 border-t border-white/10">
-          <div className="max-w-7xl mx-auto px-6 text-center">
-            <p className="text-gray-400">© 2024 Hermes. All rights reserved.</p>
-          </div>
-        </footer>
-      )}
+      {/* ── Footer ── */}
+      <footer style={{ borderTop: '1px solid rgba(255,255,255,0.06)', padding: '2rem 1.5rem', textAlign: 'center' }}>
+        <p style={{ color: 'rgba(255,255,255,0.25)', fontSize: '0.8125rem', margin: 0 }}>© 2025 Hermes. Built with Gemini AI.</p>
+      </footer>
     </div>
+  );
+};
+
+/* ── Hero Section ─────────────────────────────────────────────────── */
+const HeroSection = ({ onBuild }) => {
+  const shouldReduce = useReducedMotion();
+  const entrance = (delay) =>
+    shouldReduce
+      ? {}
+      : { initial: { opacity: 0, y: 28 }, animate: { opacity: 1, y: 0 }, transition: { ...spring, delay } };
+
+  return (
+    <section id="home" style={{
+      height: '100vh', display: 'flex', flexDirection: 'column', alignItems: 'center',
+      position: 'relative', overflow: 'hidden', paddingTop: 64,
+    }}>
+
+      {/* ① Breathing emerald crown glow */}
+      <div style={{
+        position: 'absolute', inset: 0, pointerEvents: 'none',
+        background: 'radial-gradient(ellipse 80% 55% at 50% -5%, rgba(0,229,153,1) 0%, transparent 65%)',
+        animation: 'glowPulse 4s ease-in-out infinite',
+      }} />
+
+      {/* ② Blue accent — bottom left */}
+      <div style={{
+        position: 'absolute', inset: 0, pointerEvents: 'none',
+        background: 'radial-gradient(ellipse 55% 40% at 8% 92%, rgba(59,130,246,0.12) 0%, transparent 55%)',
+      }} />
+
+      {/* ③ God rays — conic from top-center, fanning downward */}
+      <div style={{
+        position: 'absolute',
+        top: '-5%', left: '50%',
+        transform: 'translateX(-50%)',
+        width: '160%', height: '110%',
+        background:
+          'conic-gradient(from 258deg at 50% 0%,' +
+          'transparent 0deg, rgba(0,229,153,0.18) 22deg, transparent 44deg,' +
+          'transparent 100deg, rgba(0,229,153,0.08) 118deg, transparent 136deg,' +
+          'transparent 214deg, rgba(59,130,246,0.10) 236deg, transparent 258deg)',
+        filter: 'blur(52px)',
+        pointerEvents: 'none', zIndex: 0,
+      }} />
+
+      {/* ④ Depth horizon glow */}
+      <div style={{
+        position: 'absolute',
+        bottom: '30%', left: '50%',
+        transform: 'translateX(-50%)',
+        width: '80%', height: 120,
+        background: 'radial-gradient(ellipse 100% 100% at 50% 50%, rgba(0,229,153,0.07) 0%, transparent 70%)',
+        filter: 'blur(32px)',
+        pointerEvents: 'none', zIndex: 0,
+      }} />
+
+      {/* ⑤ Procedural grid — visible lines, radial mask fades edges */}
+      <div style={{
+        position: 'absolute', inset: 0, pointerEvents: 'none',
+        backgroundImage:
+          'repeating-linear-gradient(rgba(255,255,255,0.055) 1px, transparent 1px),' +
+          'repeating-linear-gradient(90deg, rgba(255,255,255,0.055) 1px, transparent 1px)',
+        backgroundSize: '48px 48px',
+        maskImage: 'radial-gradient(ellipse 90% 85% at 50% 20%, black 0%, transparent 100%)',
+        WebkitMaskImage: 'radial-gradient(ellipse 90% 85% at 50% 20%, black 0%, transparent 100%)',
+      }} />
+
+      {/* ── Text block ── */}
+      <div style={{ position: 'relative', zIndex: 1, textAlign: 'center', padding: '2.25rem 1.5rem 1.25rem', maxWidth: 640 }}>
+        <motion.h1
+          {...entrance(0.1)}
+          style={{ fontSize: 'clamp(34px, 5vw, 68px)', fontWeight: 900, letterSpacing: '-0.04em', lineHeight: 1.05, margin: '0 0 0.875rem', color: '#fafafa' }}
+        >
+          Describe it.<br />
+          <span style={{ color: '#00e599' }}>Watch it build.</span>
+        </motion.h1>
+
+        <motion.p
+          {...entrance(0.25)}
+          style={{ fontSize: '0.9375rem', color: '#888', maxWidth: 380, margin: '0 auto 1.625rem', lineHeight: 1.6, letterSpacing: '-0.01em' }}
+        >
+          Type what you want. Hermes generates a full website, live in real time.
+        </motion.p>
+
+        {/* CTAs */}
+        <motion.div
+          {...entrance(0.4)}
+          style={{ display: 'flex', gap: '0.5rem', justifyContent: 'center', position: 'relative' }}
+        >
+          {/* ⑤ Ambient glow blob behind primary button */}
+          <div style={{
+            position: 'absolute', top: '50%', left: '50%',
+            transform: 'translate(-50%, -50%)',
+            width: 240, height: 72,
+            background: 'rgba(0,229,153,0.18)',
+            filter: 'blur(52px)',
+            borderRadius: '50%',
+            pointerEvents: 'none', zIndex: 0,
+          }} />
+
+          <button onClick={onBuild} style={{
+            position: 'relative', zIndex: 1,
+            display: 'flex', alignItems: 'center', gap: '0.4rem',
+            padding: '0.6875rem 1.5rem', borderRadius: 100, border: 'none',
+            background: '#00e599', color: '#050505', fontSize: '0.875rem', fontWeight: 700,
+            cursor: 'pointer', letterSpacing: '-0.02em', fontFamily: 'inherit',
+            boxShadow: '0 0 32px rgba(0,229,153,0.25)', transition: 'all 0.2s',
+          }}
+            onMouseEnter={e => { e.currentTarget.style.boxShadow = '0 0 52px rgba(0,229,153,0.5)'; e.currentTarget.style.transform = 'translateY(-1px)'; }}
+            onMouseLeave={e => { e.currentTarget.style.boxShadow = '0 0 32px rgba(0,229,153,0.25)'; e.currentTarget.style.transform = 'none'; }}>
+            Start Building Free <ArrowRight size={14} />
+          </button>
+
+          <a href="#demo" style={{
+            position: 'relative', zIndex: 1,
+            display: 'flex', alignItems: 'center', gap: '0.4rem',
+            padding: '0.6875rem 1.5rem', borderRadius: 100,
+            border: '1px solid rgba(255,255,255,0.09)', background: 'rgba(255,255,255,0.03)',
+            color: '#a1a1aa', fontSize: '0.875rem', fontWeight: 600,
+            textDecoration: 'none', letterSpacing: '-0.02em', transition: 'all 0.2s',
+          }}
+            onMouseEnter={e => { e.currentTarget.style.background = 'rgba(255,255,255,0.07)'; e.currentTarget.style.color = '#fafafa'; }}
+            onMouseLeave={e => { e.currentTarget.style.background = 'rgba(255,255,255,0.03)'; e.currentTarget.style.color = '#a1a1aa'; }}>
+            See how it works
+          </a>
+        </motion.div>
+      </div>
+
+      {/* ── Product mockup ── */}
+      <motion.div
+        {...(shouldReduce ? {} : {
+          initial: { opacity: 0, y: 40, scale: 0.97 },
+          animate: { opacity: 1, y: 0, scale: 1 },
+          transition: { ...spring, delay: 0.55 },
+        })}
+        style={{ position: 'relative', zIndex: 1, width: '100%', maxWidth: 1020, flex: 1, padding: '0 2rem', minHeight: 0 }}
+      >
+        <HeroMockup />
+      </motion.div>
+    </section>
+  );
+};
+
+/* ── Hero Mockup ──────────────────────────────────────────────────── */
+const HeroMockup = () => (
+  <div style={{ position: 'relative', width: '100%', height: '100%' }}>
+    {/* Emerald underglow */}
+    <div style={{
+      position: 'absolute', bottom: 0, left: '50%',
+      transform: 'translateX(-50%)',
+      width: '55%', height: 80,
+      background: 'radial-gradient(ellipse at center, rgba(0,229,153,0.18) 0%, transparent 70%)',
+      filter: 'blur(28px)',
+      pointerEvents: 'none', zIndex: 0,
+    }} />
+
+    {/* Frame + CSS mask fade */}
+    <div style={{
+      position: 'relative', zIndex: 1, height: '100%',
+      maskImage: 'linear-gradient(to bottom, black 55%, transparent 100%)',
+      WebkitMaskImage: 'linear-gradient(to bottom, black 55%, transparent 100%)',
+    }}>
+      <div style={{
+        borderRadius: 14,
+        background: 'linear-gradient(175deg, #252528 0%, #18181b 100%)',
+        border: '1px solid rgba(255,255,255,0.1)',
+        padding: '26px 20px 0',
+        boxShadow:
+          '0 48px 96px rgba(0,0,0,0.8),' +
+          '0 0 0 1px rgba(255,255,255,0.04) inset,' +
+          '0 1px 0 rgba(255,255,255,0.1) inset',
+        overflow: 'hidden',
+      }}>
+        {/* Notch */}
+        <div style={{
+          position: 'absolute', top: 0, left: '50%',
+          transform: 'translateX(-50%)',
+          width: 120, height: 20,
+          background: '#111113',
+          borderRadius: '0 0 10px 10px',
+          border: '1px solid rgba(255,255,255,0.06)',
+          borderTop: 'none',
+        }} />
+        {/* Traffic lights */}
+        <div style={{ display: 'flex', gap: 6, marginBottom: 10 }}>
+          <div style={{ width: 10, height: 10, borderRadius: '50%', background: 'rgba(255,95,87,0.8)' }} />
+          <div style={{ width: 10, height: 10, borderRadius: '50%', background: 'rgba(254,188,46,0.8)' }} />
+          <div style={{ width: 10, height: 10, borderRadius: '50%', background: 'rgba(40,200,64,0.8)' }} />
+        </div>
+        <img
+          src="/hero.png"
+          alt="Hermes AI Web Builder interface"
+          style={{ width: '100%', height: 'auto', display: 'block', borderRadius: '6px 6px 0 0' }}
+        />
+      </div>
+    </div>
+  </div>
+);
+
+/* ── Bento Features ───────────────────────────────────────────────── */
+const BentoSection = () => {
+  const shouldReduce = useReducedMotion();
+  return (
+    <section id="features" style={{ padding: '6rem 1.5rem' }}>
+      <div style={{ maxWidth: 1100, margin: '0 auto' }}>
+
+        {/* Heading */}
+        <motion.div
+          {...headingReveal(shouldReduce)}
+          style={{ marginBottom: '2.5rem', textAlign: 'center' }}
+        >
+          <p style={{ fontSize: '0.6875rem', textTransform: 'uppercase', letterSpacing: '0.12em', color: '#00e599', fontWeight: 600, margin: '0 0 0.5rem' }}>What Hermes does</p>
+          <h2 style={{ fontSize: 'clamp(28px, 4vw, 44px)', fontWeight: 800, letterSpacing: '-0.035em', lineHeight: 1.1, margin: 0, color: '#fafafa' }}>
+            Everything you need<br />
+            <span style={{ color: '#555', fontWeight: 400 }}>to ship faster.</span>
+          </h2>
+        </motion.div>
+
+        {/* Wide card */}
+        <WideFeatureCard shouldReduce={shouldReduce} />
+
+        {/* Square pair — staggered */}
+        <motion.div
+          variants={staggerContainer}
+          initial={shouldReduce ? false : 'hidden'}
+          whileInView="visible"
+          viewport={{ once: true, margin: '-60px' }}
+          style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem', marginTop: '1rem' }}
+        >
+          <StackedPromptsCard shouldReduce={shouldReduce} />
+          <ModifyCard shouldReduce={shouldReduce} />
+        </motion.div>
+
+        {/* Strip */}
+        <FeatureStrip shouldReduce={shouldReduce} />
+      </div>
+    </section>
+  );
+};
+
+/* Wide card: text left + generate micro-mockup right */
+const WideFeatureCard = ({ shouldReduce }) => (
+  <motion.div
+    {...revealProps(shouldReduce)}
+    whileHover={shouldReduce ? {} : { scale: 1.015, transition: springFast }}
+    style={{
+      display: 'grid', gridTemplateColumns: '1fr 1fr',
+      background: '#111113',
+      border: '1px solid rgba(255,255,255,0.07)',
+      borderRadius: 20, overflow: 'hidden', minHeight: 300,
+    }}
+  >
+    {/* Text */}
+    <div style={{ padding: '2.5rem', display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
+      <h3 style={{ fontSize: 'clamp(22px, 2.2vw, 30px)', fontWeight: 800, letterSpacing: '-0.03em', lineHeight: 1.2, color: '#fafafa', margin: '0 0 0.875rem' }}>
+        One prompt.<br />
+        <span style={{ color: '#555', fontWeight: 400 }}>A full website.</span>
+      </h3>
+      <p style={{ fontSize: '0.875rem', color: '#666', lineHeight: 1.65, margin: 0, maxWidth: 320 }}>
+        Describe what you want in plain English. Hermes generates the HTML, CSS, and JavaScript — streaming live as you watch.
+      </p>
+    </div>
+
+    {/* Micro-mockup */}
+    <div style={{ padding: '1.75rem', display: 'flex', alignItems: 'center', borderLeft: '1px solid rgba(255,255,255,0.05)' }}>
+      <div style={{ width: '100%', background: '#0d0d0f', border: '1px solid rgba(255,255,255,0.07)', borderRadius: 12, padding: '14px 16px' }}>
+        <div style={{ display: 'flex', gap: 5, marginBottom: 14 }}>
+          {['rgba(255,95,87,0.5)','rgba(254,188,46,0.5)','rgba(40,200,64,0.5)'].map((c,i) => (
+            <div key={i} style={{ width: 8, height: 8, borderRadius: '50%', background: c }} />
+          ))}
+        </div>
+        <div style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.07)', borderRadius: 8, padding: '10px 12px', marginBottom: 10, minHeight: 72, fontSize: '0.8rem', color: 'rgba(255,255,255,0.5)', lineHeight: 1.55 }}>
+          A SaaS landing page with dark theme, animated hero, and pricing table
+          <span style={{ display: 'inline-block', width: 1.5, height: '0.9em', background: '#00e599', marginLeft: 2, verticalAlign: 'text-bottom', animation: 'blink 1s step-end infinite' }} />
+        </div>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, padding: '7px 0', background: '#00e599', borderRadius: 100, fontSize: '0.75rem', fontWeight: 700, color: '#050505', letterSpacing: '-0.01em' }}>
+          <Sparkles size={11} /> Generate
+        </div>
+      </div>
+    </div>
+  </motion.div>
+);
+
+/* Square card: fading stack of prompts */
+const StackedPromptsCard = ({ shouldReduce }) => {
+  const rows = [
+    'Build a startup landing page',
+    'Portfolio site with dark theme',
+    'SaaS pricing page with toggle',
+    'Restaurant site with menu grid',
+    'Agency site with case studies',
+  ];
+  return (
+    <motion.div
+      variants={revealCard}
+      whileHover={shouldReduce ? {} : { scale: 1.02, transition: springFast }}
+      style={{ background: '#111113', border: '1px solid rgba(255,255,255,0.07)', borderRadius: 20, padding: '2rem', overflow: 'hidden' }}
+    >
+      <h3 style={{ fontSize: '1.125rem', fontWeight: 700, letterSpacing: '-0.025em', color: '#fafafa', margin: '0 0 0.375rem', lineHeight: 1.3 }}>
+        Describe <em style={{ fontStyle: 'italic' }}>anything</em>...
+      </h3>
+      <p style={{ fontSize: '0.8125rem', color: '#555', margin: '0 0 1.5rem', lineHeight: 1.55 }}>
+        No templates. No forms. Just say what you want.
+      </p>
+      <div style={{ position: 'relative' }}>
+        <div style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 48, background: 'linear-gradient(to bottom, #111113, transparent)', zIndex: 2, pointerEvents: 'none' }} />
+        {rows.map((text, i) => {
+          const opacities = [0.12, 0.25, 0.45, 0.7, 1];
+          const isLast = i === rows.length - 1;
+          return (
+            <div key={i} style={{
+              display: 'flex', alignItems: 'center', gap: 8,
+              padding: '7px 10px', marginBottom: 3, borderRadius: 8,
+              background: isLast ? 'rgba(0,229,153,0.06)' : 'transparent',
+              border: isLast ? '1px solid rgba(0,229,153,0.12)' : '1px solid transparent',
+              opacity: opacities[i],
+            }}>
+              <Sparkles size={11} color={isLast ? '#00e599' : '#444'} />
+              <span style={{ fontSize: '0.8rem', color: isLast ? '#ddd' : '#777', flex: 1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{text}</span>
+              <span style={{ fontSize: '0.7rem', color: isLast ? '#00e599' : '#333', flexShrink: 0, fontWeight: 600 }}>Build</span>
+            </div>
+          );
+        })}
+      </div>
+    </motion.div>
+  );
+};
+
+/* Square card: modify chat mockup */
+const ModifyCard = ({ shouldReduce }) => (
+  <motion.div
+    variants={revealCard}
+    whileHover={shouldReduce ? {} : { scale: 1.02, transition: springFast }}
+    style={{ background: '#111113', border: '1px solid rgba(255,255,255,0.07)', borderRadius: 20, padding: '2rem', overflow: 'hidden' }}
+  >
+    <h3 style={{ fontSize: '1.125rem', fontWeight: 700, letterSpacing: '-0.025em', color: '#fafafa', margin: '0 0 0.375rem', lineHeight: 1.3 }}>
+      Modify <em style={{ fontStyle: 'italic' }}>with words</em>
+    </h3>
+    <p style={{ fontSize: '0.8125rem', color: '#555', margin: '0 0 1.75rem', lineHeight: 1.55 }}>
+      Say what to change. The AI applies it surgically — nothing else moves.
+    </p>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+      <div style={{ alignSelf: 'flex-end', maxWidth: '85%', padding: '9px 14px', background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.08)', borderRadius: '14px 14px 4px 14px', fontSize: '0.8rem', color: '#ccc', lineHeight: 1.5 }}>
+        Make the hero gradient purple and add a floating CTA button
+      </div>
+      <div style={{ alignSelf: 'flex-start', display: 'flex', alignItems: 'center', gap: 7, padding: '7px 13px', background: 'rgba(0,229,153,0.05)', border: '1px solid rgba(0,229,153,0.12)', borderRadius: '14px 14px 14px 4px' }}>
+        <div style={{ width: 6, height: 6, borderRadius: '50%', background: '#00e599', animation: 'blink 1.2s ease-in-out infinite' }} />
+        <span style={{ fontSize: '0.775rem', color: '#00e599', fontWeight: 500 }}>Applying change…</span>
+      </div>
+    </div>
+  </motion.div>
+);
+
+/* Bottom strip */
+const FeatureStrip = ({ shouldReduce }) => (
+  <motion.div
+    {...revealProps(shouldReduce, 0.3)}
+    style={{
+      display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)',
+      border: '1px solid rgba(255,255,255,0.07)', borderRadius: 20,
+      overflow: 'hidden', marginTop: '1rem',
+    }}
+  >
+    {[
+      { icon: <Zap size={14} />,      label: 'Streams live',    desc: 'Preview updates token by token' },
+      { icon: <Code2 size={14} />,    label: 'Export anywhere', desc: 'One click to CodeSandbox'        },
+      { icon: <Sparkles size={14} />, label: 'Gemini 2 Flash',  desc: 'Full sites in under 15 s'        },
+    ].map((item, i) => (
+      <div key={i} style={{ padding: '1.375rem 1.75rem', borderLeft: i > 0 ? '1px solid rgba(255,255,255,0.07)' : 'none', display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+        <div style={{ color: '#00e599', opacity: 0.65, flexShrink: 0 }}>{item.icon}</div>
+        <div>
+          <div style={{ fontSize: '0.875rem', fontWeight: 600, color: '#e0e0e0', letterSpacing: '-0.015em' }}>{item.label}</div>
+          <div style={{ fontSize: '0.75rem', color: '#444', marginTop: 2 }}>{item.desc}</div>
+        </div>
+      </div>
+    ))}
+  </motion.div>
+);
+
+/* ── How It Works ─────────────────────────────────────────────────── */
+const StepCard = ({ step, index, shouldReduce }) => (
+  <motion.div
+    variants={{
+      hidden:   { opacity: 0, y: 32, scale: 0.98 },
+      visible:  { opacity: 1, y: 0,  scale: 1,   transition: { ...spring, delay: index * 0.1 } },
+    }}
+    whileHover={shouldReduce ? {} : { scale: 1.02, transition: springFast }}
+    style={{
+      padding: '1.75rem',
+      background: 'rgba(255,255,255,0.02)',
+      border: '1px solid rgba(255,255,255,0.06)',
+      borderRadius: 16,
+      display: 'flex', flexDirection: 'column', gap: '1.25rem',
+    }}
+  >
+    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+      <span style={{
+        fontSize: '0.6875rem', fontWeight: 700, letterSpacing: '0.06em',
+        color: 'rgba(255,255,255,0.3)',
+        background: 'rgba(255,255,255,0.05)',
+        border: '1px solid rgba(255,255,255,0.08)',
+        borderRadius: 100, padding: '0.2rem 0.65rem',
+      }}>{step.n}</span>
+      <div style={{ color: '#00e599', opacity: 0.55 }}>{step.icon}</div>
+    </div>
+    <div>
+      <h3 style={{ fontSize: '1rem', fontWeight: 700, color: '#fafafa', margin: '0 0 0.5rem', letterSpacing: '-0.02em' }}>{step.title}</h3>
+      <p style={{ fontSize: '0.8125rem', color: 'rgba(255,255,255,0.36)', lineHeight: 1.65, margin: 0 }}>{step.desc}</p>
+    </div>
+  </motion.div>
+);
+
+const HowItWorksSection = () => {
+  const shouldReduce = useReducedMotion();
+  const steps = [
+    { n: '01', icon: <Sparkles size={15} />, title: 'Describe your vision',   desc: 'Write a sentence or a paragraph. Be as specific or vague as you like — Hermes adapts.' },
+    { n: '02', icon: <Zap size={15} />,      title: 'Watch it generate',       desc: 'The AI streams HTML, CSS, and JS live into the preview. No waiting for a spinner.'        },
+    { n: '03', icon: <Layers size={15} />,   title: 'Refine with language',    desc: 'Type modifications like "change the font" or "add a dark mode toggle" to iterate instantly.' },
+    { n: '04', icon: <Code2 size={15} />,    title: 'Export and ship',         desc: 'Open in CodeSandbox with one click. Own your code completely — no lock-in.'               },
+  ];
+  return (
+    <section id="demo" style={{ padding: '6rem 1.5rem', borderTop: '1px solid rgba(255,255,255,0.05)' }}>
+      <div style={{ maxWidth: 1100, margin: '0 auto' }}>
+
+        <motion.div
+          {...headingReveal(shouldReduce)}
+          style={{ marginBottom: '3rem', textAlign: 'center' }}
+        >
+          <p style={{ fontSize: '0.6875rem', textTransform: 'uppercase', letterSpacing: '0.12em', color: '#00e599', fontWeight: 600, margin: '0 0 0.5rem' }}>Process</p>
+          <h2 style={{ fontSize: 'clamp(28px, 4vw, 48px)', fontWeight: 800, letterSpacing: '-0.035em', lineHeight: 1.1, margin: 0, color: '#fff' }}>
+            Four steps from blank page<br />
+            <span style={{ color: '#444', fontWeight: 400 }}>to live website.</span>
+          </h2>
+        </motion.div>
+
+        <motion.div
+          variants={staggerContainer}
+          initial={shouldReduce ? false : 'hidden'}
+          whileInView="visible"
+          viewport={{ once: true, margin: '-60px' }}
+          style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '0.75rem' }}
+        >
+          {steps.map((step, i) => <StepCard key={i} step={step} index={i} shouldReduce={shouldReduce} />)}
+        </motion.div>
+
+      </div>
+    </section>
+  );
+};
+
+/* ── Sandbox / Share Section ──────────────────────────────────────── */
+const SandboxExportCard = ({ shouldReduce }) => {
+  const files = [
+    { name: 'index.html', size: '14 kb', w: 88 },
+    { name: 'style.css',  size: '8 kb',  w: 64 },
+    { name: 'script.js',  size: '6 kb',  w: 52 },
+  ];
+  return (
+    <motion.div
+      {...revealProps(shouldReduce)}
+      whileHover={shouldReduce ? {} : { scale: 1.02, transition: springFast }}
+      style={{ background: '#111113', border: '1px solid rgba(255,255,255,0.07)', borderRadius: 20, padding: '2rem', overflow: 'hidden' }}
+    >
+      <h3 style={{ fontSize: '1.25rem', fontWeight: 700, letterSpacing: '-0.03em', color: '#fafafa', margin: '0 0 0.375rem' }}>
+        Open in <em style={{ fontStyle: 'italic' }}>CodeSandbox</em>
+      </h3>
+      <p style={{ fontSize: '0.8125rem', color: '#555', margin: '0 0 1.75rem', lineHeight: 1.55 }}>
+        Press a button. Your full project opens in a live sandbox — ready to edit and deploy.
+      </p>
+      <div style={{ position: 'relative' }}>
+        <div style={{ background: '#0d0d0f', border: '1px solid rgba(255,255,255,0.06)', borderRadius: 12, padding: '12px 14px' }}>
+          <div style={{ display: 'flex', gap: 5, marginBottom: 12 }}>
+            {['rgba(255,95,87,0.5)', 'rgba(254,188,46,0.5)', 'rgba(40,200,64,0.5)'].map((c, i) => (
+              <div key={i} style={{ width: 7, height: 7, borderRadius: '50%', background: c }} />
+            ))}
+          </div>
+          {files.map((f, i) => (
+            <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
+              <Code2 size={11} color="#444" />
+              <span style={{ fontSize: '0.775rem', color: '#888', flex: 1 }}>{f.name}</span>
+              <div style={{ height: 4, width: f.w, background: 'rgba(255,255,255,0.08)', borderRadius: 4 }} />
+              <span style={{ fontSize: '0.65rem', color: '#444', width: 32, textAlign: 'right' }}>{f.size}</span>
+            </div>
+          ))}
+          <div style={{ marginTop: 14, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, padding: '8px 0', background: '#00e599', borderRadius: 100, fontSize: '0.775rem', fontWeight: 700, color: '#050505' }}>
+            <Zap size={11} /> Open in CodeSandbox
+          </div>
+        </div>
+        <div style={{ position: 'absolute', bottom: 0, left: 0, right: 0, height: 48, background: 'linear-gradient(to top, #111113, transparent)', pointerEvents: 'none', borderRadius: '0 0 12px 12px' }} />
+      </div>
+    </motion.div>
+  );
+};
+
+const SandboxShareCard = ({ shouldReduce }) => (
+  <motion.div
+    {...revealProps(shouldReduce, 0.1)}
+    whileHover={shouldReduce ? {} : { scale: 1.02, transition: springFast }}
+    style={{ background: '#111113', border: '1px solid rgba(255,255,255,0.07)', borderRadius: 20, padding: '2rem', overflow: 'hidden' }}
+  >
+    <h3 style={{ fontSize: '1.25rem', fontWeight: 700, letterSpacing: '-0.03em', color: '#fafafa', margin: '0 0 0.375rem' }}>
+      Share <em style={{ fontStyle: 'italic' }}>in a click</em>
+    </h3>
+    <p style={{ fontSize: '0.8125rem', color: '#555', margin: '0 0 1.75rem', lineHeight: 1.55 }}>
+      Copy a live link. Anyone with it can view your generated site — no account needed.
+    </p>
+    <div style={{ background: '#0d0d0f', border: '1px solid rgba(255,255,255,0.06)', borderRadius: 12, padding: '14px' }}>
+      <div style={{ fontSize: '0.675rem', textTransform: 'uppercase', letterSpacing: '0.1em', color: '#444', marginBottom: 8, fontWeight: 600 }}>Share link</div>
+      <div style={{ display: 'flex', gap: 6, marginBottom: 14 }}>
+        <div style={{ flex: 1, background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.07)', borderRadius: 8, padding: '7px 10px', fontSize: '0.75rem', color: '#555', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+          hermes.app/s/xk9m3a
+        </div>
+        <div style={{ padding: '7px 12px', background: 'rgba(0,229,153,0.1)', border: '1px solid rgba(0,229,153,0.15)', borderRadius: 8, fontSize: '0.75rem', color: '#00e599', fontWeight: 600, whiteSpace: 'nowrap', cursor: 'pointer' }}>
+          Copy
+        </div>
+      </div>
+      <div style={{ borderTop: '1px solid rgba(255,255,255,0.06)', margin: '0 0 12px' }} />
+      <div style={{ fontSize: '0.675rem', textTransform: 'uppercase', letterSpacing: '0.1em', color: '#444', marginBottom: 10, fontWeight: 600 }}>Shared with</div>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+        <div style={{ display: 'flex' }}>
+          {[['#6366f1','A'],['#ec4899','B'],['#f59e0b','C']].map(([color, letter], i) => (
+            <div key={i} style={{ width: 24, height: 24, borderRadius: '50%', background: `radial-gradient(circle at 35% 35%, ${color}cc, ${color}66)`, border: '2px solid #0d0d0f', marginLeft: i === 0 ? 0 : -6, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.55rem', fontWeight: 700, color: '#fff', position: 'relative', zIndex: 3 - i }}>
+              {letter}
+            </div>
+          ))}
+          <div style={{ width: 24, height: 24, borderRadius: '50%', background: 'rgba(255,255,255,0.06)', border: '2px solid #0d0d0f', marginLeft: -6, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.55rem', color: '#555', fontWeight: 600 }}>+3</div>
+        </div>
+        <span style={{ fontSize: '0.75rem', color: '#444' }}>6 viewers</span>
+      </div>
+    </div>
+  </motion.div>
+);
+
+const SandboxStrip = ({ shouldReduce }) => (
+  <motion.div
+    {...revealProps(shouldReduce, 0.2)}
+    style={{
+      display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)',
+      border: '1px solid rgba(255,255,255,0.07)', borderRadius: 20,
+      overflow: 'hidden', marginTop: '1rem',
+    }}
+  >
+    {[
+      { icon: <Code2 size={14} />,  label: 'Your code, always', desc: 'No lock-in. Export clean HTML/CSS/JS.'  },
+      { icon: <Layers size={14} />, label: 'Live preview URL',  desc: 'Shareable link works instantly.'        },
+      { icon: <Zap size={14} />,    label: 'One-click sandbox', desc: 'Edit and deploy from CodeSandbox.'      },
+    ].map((item, i) => (
+      <div key={i} style={{ padding: '1.375rem 1.75rem', borderLeft: i > 0 ? '1px solid rgba(255,255,255,0.07)' : 'none', display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+        <div style={{ color: '#00e599', opacity: 0.65, flexShrink: 0 }}>{item.icon}</div>
+        <div>
+          <div style={{ fontSize: '0.875rem', fontWeight: 600, color: '#e0e0e0', letterSpacing: '-0.015em' }}>{item.label}</div>
+          <div style={{ fontSize: '0.75rem', color: '#444', marginTop: 2 }}>{item.desc}</div>
+        </div>
+      </div>
+    ))}
+  </motion.div>
+);
+
+const SandboxSection = () => {
+  const shouldReduce = useReducedMotion();
+  return (
+    <section id="sandbox" style={{ padding: '6rem 1.5rem', borderTop: '1px solid rgba(255,255,255,0.05)' }}>
+      <div style={{ maxWidth: 1100, margin: '0 auto' }}>
+
+        <motion.div
+          {...headingReveal(shouldReduce)}
+          style={{ textAlign: 'center', marginBottom: '3rem' }}
+        >
+          <p style={{ fontSize: '0.6875rem', textTransform: 'uppercase', letterSpacing: '0.12em', color: '#00e599', fontWeight: 600, margin: '0 0 0.5rem' }}>Export & share</p>
+          <h2 style={{ fontSize: 'clamp(32px, 4vw, 52px)', fontWeight: 900, letterSpacing: '-0.04em', lineHeight: 1.08, margin: '0 0 1rem', color: '#fafafa' }}>
+            Share your build.<br />
+            <span style={{ fontWeight: 400, color: '#555' }}>Zero extra steps.</span>
+          </h2>
+          <p style={{ fontSize: '0.9375rem', color: '#666', maxWidth: 380, margin: '0 auto', lineHeight: 1.6 }}>
+            Export to CodeSandbox or copy a live link. Your code, your way — no lock-in, ever.
+          </p>
+        </motion.div>
+
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
+          <SandboxExportCard shouldReduce={shouldReduce} />
+          <SandboxShareCard shouldReduce={shouldReduce} />
+        </div>
+        <SandboxStrip shouldReduce={shouldReduce} />
+
+      </div>
+    </section>
+  );
+};
+
+/* ── Final CTA ────────────────────────────────────────────────────── */
+const CtaSection = ({ onBuild }) => {
+  const shouldReduce = useReducedMotion();
+  return (
+    <section style={{ padding: '8rem 1.5rem 10rem', textAlign: 'center' }}>
+      <motion.div {...revealProps(shouldReduce, 0.1)}>
+
+        <div style={{
+          width: 96, height: 96, borderRadius: 24, margin: '0 auto 2.5rem',
+          background: 'linear-gradient(145deg, #111113, #0a0a0a)',
+          border: '1px solid rgba(0,229,153,0.15)',
+          display: 'flex', alignItems: 'center', justifyContent: 'center',
+          boxShadow: '0 0 48px rgba(0,229,153,0.14), 0 0 96px rgba(0,229,153,0.06), 0 24px 48px rgba(0,0,0,0.6)',
+        }}>
+          <img src="/logo.png" alt="Hermes" style={{ height: 68, width: 'auto', mixBlendMode: 'screen' }} />
+        </div>
+
+        <h2 style={{ fontSize: 'clamp(36px, 5vw, 64px)', fontWeight: 900, letterSpacing: '-0.04em', lineHeight: 1.08, margin: '0 0 2.5rem', color: 'rgba(255,255,255,0.7)' }}>
+          Start building<br />for free today.
+        </h2>
+
+        <motion.button
+          onClick={onBuild}
+          whileHover={shouldReduce ? {} : { scale: 1.04, transition: springFast }}
+          style={{
+            display: 'inline-flex', alignItems: 'center', gap: '0.625rem',
+            padding: '0.75rem 2rem', borderRadius: 100,
+            border: '1px solid rgba(255,255,255,0.15)', background: 'transparent',
+            color: 'rgba(255,255,255,0.65)', fontSize: '0.8125rem', fontWeight: 600,
+            letterSpacing: '0.08em', textTransform: 'uppercase', cursor: 'pointer',
+            fontFamily: 'inherit', transition: 'border-color 0.25s, color 0.25s, background 0.25s',
+          }}
+          onMouseEnter={e => { e.currentTarget.style.borderColor = 'rgba(255,255,255,0.35)'; e.currentTarget.style.color = '#fff'; e.currentTarget.style.background = 'rgba(255,255,255,0.04)'; }}
+          onMouseLeave={e => { e.currentTarget.style.borderColor = 'rgba(255,255,255,0.15)'; e.currentTarget.style.color = 'rgba(255,255,255,0.65)'; e.currentTarget.style.background = 'transparent'; }}
+        >
+          Get started for free <ArrowRight size={13} />
+        </motion.button>
+
+      </motion.div>
+    </section>
   );
 };
 
