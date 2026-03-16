@@ -1,0 +1,15 @@
+# Web framework
+fastapi>=0.115.0
+uvicorn[standard]>=0.34.0
+httpx>=0.27.0
+
+# Structured LLM outputs
+instructor>=1.7.0
+jsonref>=1.1.0  # required by instructor's genai schema mapping
+
+# Google Generative AI SDK v2 (replaces deprecated google-generativeai)
+google-genai>=1.0.0
+
+# Env vars & validation
+python-dotenv>=1.0.0
+pydantic>=2.9.0

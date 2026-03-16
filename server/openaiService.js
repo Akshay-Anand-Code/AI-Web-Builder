@@ -1,7 +1,9 @@
 const OpenAI = require('openai');
 
 const openai = new OpenAI({ 
-  apiKey: process.env.OPENAI_API_KEY
+  apiKey: process.env.ANTHROPIC_API_KEY
+  //apiKey: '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'
+
 });
 
 function extractPartialCode(content, language) {

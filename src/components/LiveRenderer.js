@@ -46,6 +46,7 @@ const LiveRenderer = ({ onNavigateHome }) => {
   const [modifyInput, setModifyInput] = useState('');
   const [htmlCode, setHtmlCode] = useState('');
   const [cssCode, setCssCode] = useState('');
+  const [jsCode, setJsCode] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [isStreaming, setIsStreaming] = useState(false);
   const [error, setError] = useState(null);
@@ -106,12 +107,14 @@ const LiveRenderer = ({ onNavigateHome }) => {
     setError(null);
     setHtmlCode('');
     setCssCode('');
+    setJsCode('');
     setIsStreaming(true);
 
     try {
-      await generateWebsite(userInput, ({ html, css }) => {
+      await generateWebsite(userInput, ({ html, css, js }) => {
         setHtmlCode(html);
         setCssCode(css);
+        setJsCode(js || '');
       });
     } catch (err) {
       setError('Failed to generate website: ' + err.message);
@@ -138,9 +141,10 @@ const LiveRenderer = ({ onNavigateHome }) => {
     setIsStreaming(true);
 
     try {
-      await modifyWebsite(modifyInput, htmlCode, cssCode, ({ html, css }) => {
+      await modifyWebsite(modifyInput, htmlCode, cssCode, jsCode, ({ html, css, js }) => {
         setHtmlCode(html);
         setCssCode(css);
+        setJsCode(js || '');
       });
     } catch (err) {
       setError('Failed to modify website: ' + err.message);
@@ -151,7 +155,7 @@ const LiveRenderer = ({ onNavigateHome }) => {
         setIsStreaming(false);
       }, 1000); // Add a small delay to complete the animation
     }
-  }, [modifyInput, htmlCode, cssCode]);
+  }, [modifyInput, htmlCode, cssCode, jsCode]);
 
   return (
     <div className="builder-container">
@@ -298,9 +302,10 @@ const LiveRenderer = ({ onNavigateHome }) => {
 
           <div className="preview-window">
             {htmlCode && (
-              <StreamingLivePreview 
-                htmlCode={htmlCode} 
-                cssCode={cssCode} 
+              <StreamingLivePreview
+                htmlCode={htmlCode}
+                cssCode={cssCode}
+                jsCode={jsCode}
                 isGenerating={isStreaming}
               />
             )}
@@ -309,8 +314,9 @@ const LiveRenderer = ({ onNavigateHome }) => {
           {htmlCode && !isStreaming && (
             <button 
               onClick={() => openInCodeSandbox(
-                prepareHtmlForSandbox(htmlCode), 
-                cssCode
+                prepareHtmlForSandbox(htmlCode),
+                cssCode,
+                jsCode
               )}
               className="codesandbox-button"
             >
