@@ -92,3 +92,14 @@ footer {
 html {
   scroll-behavior: smooth;
 }
+
+/* Custom override for the Start Building button in the nav */
+nav button:not(.logo-button) {
+  background-color: #ff0000 !important;
+  color: #ffffff !important;
+}
+
+nav button:not(.logo-button):hover {
+  background-color: #cc0000 !important;
+  box-shadow: 0 0 20px rgba(255, 0, 0, 0.4) !important;
+}
