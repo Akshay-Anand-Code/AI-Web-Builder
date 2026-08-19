@@ -36,3 +36,17 @@
     transform: rotate(360deg);
   }
 }
+
+/* Custom override for the Start Building button */
+button {
+  /* This is a broad selector, but since I can't edit App.js, I'll try to be specific if I can */
+}
+
+nav button {
+    background-color: red !important;
+    color: white !important;
+}
+
+nav button:hover {
+    background-color: darkred !important;
+}
